@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Deadlines Dashboard</title>
+    <style>
+        /* Ensures the content fills the entire screen */
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #1a1a1a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #timestamp {
+            font-size: 0.8rem;
+            font-weight: normal;
+            color: #666;
+        }
+
+        /* Container scales to fill the remaining vertical space */
+        .table-container {
+            flex-grow: 1;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            overflow: auto; /* Allows scrolling if list is very long */
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th {
+            position: sticky;
+            top: 0;
+            background-color: #2c3e50;
+            color: white;
+            padding: 18px;
+            text-align: left;
+            z-index: 10;
+        }
+
+        td {
+            padding: 15px 18px;
+            border-bottom: 1px solid #eee;
+            font-size: 1rem;
+        }
+
+        /* Color Coding Styles */
+        .status-green { background-color: #d4edda; color: #155724; font-weight: 600; }
+        .status-amber { background-color: #fff3cd; color: #856404; font-weight: 600; }
+        .status-red   { background-color: #f8d7da; color: #721c24; font-weight: 600; }
+
+        .footer {
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        a { color: #3498db; text-decoration: none; font-weight: bold; }
+        a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+    <h2>
+        Project Deadlines
+        <span id="timestamp">Loading data...</span>
+    </h2>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Project Name</th>
+                    <th>Deadline Date</th>
+                    <th>Days Remaining</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr>
+                    <td colspan="3" style="text-align:center; padding: 50px;">Fetching latest project data...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="footer">
+        Data Source: <a href="https://docs.google.com/spreadsheets/d/e/2PACX-1vRVmjdhqOZf00uxvgdqwzyb1YRbi_V4wBPZrznyAGma5T3luI_YzILb42AtRX-5p2q7n5tzScW6xEXW/pubhtml"rel="nofollow" target="_blank">Google Sheets</a>
+    </div>
+
+    <script>
+        const csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRVmjdhqOZf00uxvgdqwzyb1YRbi_V4wBPZrznyAGma5T3luI_YzILb42AtRX-5p2q7n5tzScW6xEXW/pub?output=csv";
+
+        async function fetchDeadlines() {
+            try {
+                const response = await fetch(csvUrl);
+                const data = await response.text();
+                
+                // Parse CSV rows
+                const rows = data.split('\n').slice(1); // Skip header row
+                const tableBody = document.getElementById('tableBody');
+                tableBody.innerHTML = ''; // Clear loading message
+
+                rows.forEach(row => {
+                    // Split columns (handles basic CSV without quoted commas)
+                    const cols = row.split(',');
+                    if (cols.length < 3) return;
+
+                    const name = cols[0].trim();
+                    const date = cols[1].trim();
+                    const days = parseInt(cols[2].trim());
+
+                    // Logic for negative/overdue days and color coding
+                    let statusClass = 'status-green';
+                    let dayText = `${days} Days`;
+
+                    if (days <= 1) {
+                        statusClass = 'status-red';
+                        if (days < 0) dayText = `${Math.abs(days)} Days Overdue`;
+                        if (days === 0) dayText = `DUE TODAY`;
+                    } else if (days <= 3) {
+                        statusClass = 'status-amber';
+                    }
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${name}</td>
+                        <td>${date}</td>
+                        <td class="${statusClass}">${dayText}</td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+
+                document.getElementById('timestamp').innerText = `Last Updated: ${new Date().toLocaleTimeString()}`;
+
+            } catch (error) {
+                console.error("Error loading CSV:", error);
+                document.getElementById('tableBody').innerHTML = '<tr><td colspan="3" style="color:red; text-align:center;">Failed to load data. Ensure the Sheet is Published to Web as CSV.</td></tr>';
+            }
+        }
+
+        // Initial fetch
+        fetchDeadlines();
+
+        // Optional: Refresh data every 5 minutes automatically
+        setInterval(fetchDeadlines, 300000);
+    </script>
+</body>
+</html>
